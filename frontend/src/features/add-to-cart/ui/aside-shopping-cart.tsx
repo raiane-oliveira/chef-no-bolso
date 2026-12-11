@@ -33,8 +33,12 @@ import {
 } from '../model/shopping-cart-context'
 import { AddToCartDialogContent } from './add-to-cart-dialog-content'
 import { InputUpdateOrderCartAmount } from './input-update-order-cart-amount'
+import { env } from '@/shared/config/env'
+import { useAuthContext } from '@/features/auth/model/authentication-context'
 
 export interface AsideShoppingCartProps extends CardProps {}
+
+const API_URL = env.VITE_API_URL || 'http://localhost:3333'
 
 export function AsideShoppingCart({
   className,
@@ -55,6 +59,57 @@ export function AsideShoppingCart({
 
   const taxDelivery = deliveryType === 'entrega' ? 7 : 0
   const total = subtotal + taxDelivery
+
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const { session } = useAuthContext()
+
+  const DELIVERY_ADDRESS =
+    'Rua das Lavouras, 123, Limoeiro, Campina Grande - PB'
+
+  async function handleCreateOrder() {
+    if (isEmpty || !deliveryType || isSubmitting) return
+
+    setIsSubmitting(true)
+
+    try {
+      const response = await fetch(`${API_URL}/orders`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session?.accessToken}`,
+        },
+        body: JSON.stringify({
+          items: orders.map((order) => ({
+            product: order.id,
+            quantity: order.amountInShoppingCart,
+            price: order.price,
+          })),
+          deliveryType,
+          deliveryAddress:
+            deliveryType === 'entrega' ? DELIVERY_ADDRESS : undefined,
+          deliveryFee: taxDelivery,
+          subtotal,
+          total,
+          discount: 0,
+        }),
+      })
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => null)
+        throw new Error(data?.message ?? 'Não foi possível criar o pedido')
+      }
+
+      clearCart()
+      // toast.success('Pedido realizado com sucesso!')
+    } catch (error) {
+      console.error(error)
+      console.log(error.message)
+      // toast.error(error instanceof Error ? error.message : 'Erro ao criar pedido')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
 
   const [opens, setOpens] = useState(
     orders.map((o) => ({ id: o.id, open: false })),
@@ -361,12 +416,35 @@ export function AsideShoppingCart({
         {/* Action Button */}
         <div className="p-3 bg-card w-full">
           <Button
-            disabled
+            onClick={handleCreateOrder}
+            disabled={
+              !session ||
+              !session.accessToken ||
+              isEmpty ||
+              !deliveryType ||
+              isSubmitting
+            }
             className="font-medium shadow-none text-base h-12 w-full"
           >
-            Estabelecimento fechado
+            {!session
+              ? 'Entre com sua conta'
+              : isSubmitting
+                ? 'Enviando pedido...'
+                : !deliveryType
+                  ? 'Escolha como receber'
+                  : isEmpty
+                    ? 'Sacola vazia'
+                    : `Finalizar pedido • ${priceFormatter.format(total)}`}
           </Button>
         </div>
+        {/* <div className="p-3 bg-card w-full"> */}
+        {/*   <Button */}
+        {/*     disabled */}
+        {/*     className="font-medium shadow-none text-base h-12 w-full" */}
+        {/*   > */}
+        {/*     Estabelecimento fechado */}
+        {/*   </Button> */}
+        {/* </div> */}
       </CardFooter>
     </Card>
   )

@@ -2,6 +2,7 @@ import { ProductCard } from '@/entities/product/ui/product-card'
 import { useShoppingCartContext } from '@/features/add-to-cart/model/shopping-cart-context'
 import { AsideShoppingCart } from '@/features/add-to-cart/ui/aside-shopping-cart'
 import { useCategories } from '@/features/get-categories/model/get-categories'
+import { useProducts } from '@/features/get-products/model/get-products'
 import type { Category, Product } from '@/shared/api/types'
 import { priceFormatter } from '@/shared/lib/formatters'
 import { cn } from '@/shared/lib/utils'
@@ -39,6 +40,7 @@ import {
 } from '@phosphor-icons/react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Dialog as DialogPrimitive } from 'radix-ui'
+import { useState } from 'react'
 
 export const Route = createFileRoute('/')({
   head: () => ({
@@ -51,12 +53,42 @@ export const Route = createFileRoute('/')({
   component: App,
 })
 
+const ALL_CATEGORIES = 'all'
+
 function App() {
   const { orders, totalItemsInCart, totalValue } = useShoppingCartContext()
+  const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORIES)
+
   const { data: categoriesData, isLoading: isCategoriesLoading } =
     useCategories()
 
   const categories: Category[] = categoriesData?.categories || []
+  const { data: featuredData, isLoading: isFeaturedLoading } = useProducts({
+    featured: true,
+    limit: 3,
+  })
+  const { data: bestSellersData, isLoading: isBestSellersLoading } =
+    useProducts({
+      bestSellers: true,
+      limit: 6,
+    })
+  const { data: productsData, isLoading: isProductsLoading } = useProducts({
+    limit: 20,
+  })
+
+  const featuredProducts: Product[] = featuredData?.products ?? []
+  const bestSellers: Product[] = bestSellersData?.products ?? []
+  const products: Product[] = productsData?.products ?? []
+
+  const isFiltering = selectedCategory !== ALL_CATEGORIES
+
+  const filteredProducts = isFiltering
+    ? products.filter((product) => product.category.id === selectedCategory)
+    : products
+
+  const selectedCategoryName = categories.find(
+    (category) => category.id === selectedCategory,
+  )?.name
 
   return (
     <>
@@ -152,7 +184,10 @@ function App() {
         <section className="md:page-wrap mt-5 flex items-start gap-7 justify-between">
           <div className="flex flex-col gap-8.5 flex-1">
             <section className="flex max-md:px-3 justify-between">
-              <Select>
+              <Select
+                value={selectedCategory}
+                onValueChange={setSelectedCategory}
+              >
                 <SelectTrigger className="w-full bg-card data-[size=default]:h-full rounded-sm max-w-48">
                   <SelectValue
                     placeholder={
@@ -165,7 +200,8 @@ function App() {
                 <SelectContent>
                   <SelectGroup>
                     <SelectLabel>Categorias</SelectLabel>
-                    {categories?.map((category) => (
+                    <SelectItem value={ALL_CATEGORIES}>Todas</SelectItem>
+                    {categories.map((category) => (
                       <SelectItem key={category.id} value={category.id}>
                         {category.name}
                       </SelectItem>
@@ -197,25 +233,25 @@ function App() {
               </Dialog>
             </section>
 
-            <section className="flex w-full flex-col gap-5">
-              <div className="max-md:px-3">
-                <h2 className="text-2xl font-semibold">Destaques</h2>
-              </div>
+            {!isFiltering && (
+              <section className="flex w-full flex-col gap-5">
+                <div className="max-md:px-3">
+                  <h2 className="text-2xl font-semibold">Destaques</h2>
+                </div>
 
-              <div className="max-md:max-w-[calc(100vw-1rem)] max-md:pl-3 touch-pan-x overflow-x-auto py-2 grid md:grid-cols-3 grid-cols-[repeat(3,minmax(270px,1fr))] gap-4">
-                {Array.from({ length: 3 }).map((_, i) => {
-                  const product: Product = {
-                    id: `product-${i}`,
-                    name: `Produto ${i + 1}`,
-                    description:
-                      'lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.',
-                    price: (i + 1) * 10,
-                    imageUrl: `https://picsum.photos/400/400?random=${i + 1}`,
-                  }
-                  return <ProductCard key={i} product={product} />
-                })}
-              </div>
-            </section>
+                <div className="max-md:max-w-[calc(100vw-1rem)] max-md:pl-3 touch-pan-x overflow-x-auto py-2 grid md:grid-cols-3 grid-cols-[repeat(3,minmax(270px,1fr))] gap-4">
+                  {isFeaturedLoading && (
+                    <p className="text-muted-foreground">
+                      Carregando destaques...
+                    </p>
+                  )}
+
+                  {featuredProducts.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ))}
+                </div>
+              </section>
+            )}
 
             <section className="flex flex-col gap-5">
               <div className="flex flex-col max-md:px-3 gap-2">
@@ -227,23 +263,19 @@ function App() {
               </div>
 
               <div className="overflow-x-auto max-md:px-3 grid grid-cols-[repeat(auto-fit,minmax(350px,1fr))] gap-4">
-                {Array.from({ length: 6 }).map((_, i) => {
-                  const product: Product = {
-                    id: `product-${i}`,
-                    name: `Produto ${i + 1}`,
-                    description:
-                      'lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.Lorem ipsum dolor sit amet, consectetur adipiscing elit. Praesent at vestibulum nisi, et luctus sapien. Praesent nec turpis tortor. Sed eget dapibus felis, in pharetra ex. Nunc sed neque vitae nibh porta ornare vel vel justo. Fusce egestas, nibh id rhoncus egestas, dolor odio dapibus diam, ac ultrices nulla nulla eu nulla. Aenean euismod efficitur sem, nec cursus lorem accumsan in. Sed aliquam turpis et tellus imperdiet, at maximus nulla blandit. Nam finibus lorem risus, ut mollis lacus maximus id.',
-                    price: (i + 1) * 10,
-                    imageUrl: `https://picsum.photos/400/400?random=${i + 1}`,
-                  }
-                  return (
-                    <ProductCard
-                      orientation="horizontal"
-                      key={i}
-                      product={product}
-                    />
-                  )
-                })}
+                {isBestSellersLoading && (
+                  <p className="text-muted-foreground">
+                    Carregando produtos...
+                  </p>
+                )}
+
+                {bestSellers.map((product) => (
+                  <ProductCard
+                    orientation="horizontal"
+                    key={product.id}
+                    product={product}
+                  />
+                ))}
               </div>
             </section>
 
@@ -256,23 +288,25 @@ function App() {
               </div>
 
               <div className="overflow-x-auto grid grid-cols-[repeat(auto-fit,minmax(350px,1fr))] gap-4">
-                {Array.from({ length: 9 }).map((_, i) => {
-                  const product: Product = {
-                    id: `product-${i}`,
-                    name: `Produto ${i + 1}`,
-                    description:
-                      'lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.Lorem ipsum dolor sit amet, consectetur adipiscing elit. Praesent at vestibulum nisi, et luctus sapien. Praesent nec turpis tortor. Sed eget dapibus felis, in pharetra ex. Nunc sed neque vitae nibh porta ornare vel vel justo. Fusce egestas, nibh id rhoncus egestas, dolor odio dapibus diam, ac ultrices nulla nulla eu nulla. Aenean euismod efficitur sem, nec cursus lorem accumsan in. Sed aliquam turpis et tellus imperdiet, at maximus nulla blandit. Nam finibus lorem risus, ut mollis lacus maximus id.',
-                    price: (i + 1) * 10,
-                    imageUrl: `https://picsum.photos/200/200?random=${i + 1}`,
-                  }
-                  return (
-                    <ProductCard
-                      orientation="horizontal"
-                      key={i}
-                      product={product}
-                    />
-                  )
-                })}
+                {isProductsLoading && (
+                  <p className="text-muted-foreground">
+                    Carregando produtos...
+                  </p>
+                )}
+
+                {!isProductsLoading && products.length === 0 && (
+                  <p className="text-muted-foreground">
+                    Nenhum produto encontrado.
+                  </p>
+                )}
+
+                {products.map((product) => (
+                  <ProductCard
+                    orientation="horizontal"
+                    key={product.id}
+                    product={product}
+                  />
+                ))}
               </div>
             </section>
           </div>

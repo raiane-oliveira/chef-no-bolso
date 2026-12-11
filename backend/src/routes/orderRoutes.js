@@ -1,11 +1,11 @@
-import { Router } from 'express'
+import { Router } from "express";
 
-import { listOrders, createOrder } from '../controllers/orderController.js'
-import { authMiddleware } from '../middlewares/auth.middleware.js'
+import { listOrders, createOrder } from "../controllers/orderController.js";
+import { authMiddleware } from "../middlewares/auth.middleware.js";
 
-export const orderRoutes = Router()
+export const orderRoutes = Router();
 
-orderRoutes.use(authMiddleware)
+orderRoutes.use(authMiddleware);
 
-orderRoutes.get('/', listOrders)
-orderRoutes.post('/', createOrder)
+orderRoutes.get("/", listOrders);
+orderRoutes.post("/", createOrder);
